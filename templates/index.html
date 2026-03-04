@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RidgeScan — Blood Group Detection</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Reset & Variables ───────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --orange:      #F97316;
+      --orange-dark: #EA6500;
+      --orange-light:#FFF3E8;
+      --orange-mid:  #FED7AA;
+      --text:        #1C1917;
+      --text-muted:  #78716C;
+      --border:      #E7E5E4;
+      --bg:          #FAFAF8;
+      --white:       #FFFFFF;
+      --radius:      14px;
+      --shadow:      0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.05);
+      --shadow-lg:   0 4px 24px rgba(249,115,22,0.15), 0 1px 3px rgba(0,0,0,0.06);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Nav ────────────────────────────────────────────────── */
+    nav {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 40px;
+      display: flex; align-items: center;
+      justify-content: space-between;
+      height: 64px;
+    }
+
+    .nav-brand {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 18px; font-weight: 700; color: var(--text);
+      text-decoration: none;
+    }
+    .nav-brand-dot {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: var(--orange);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+    }
+
+    .nav-links { display: flex; gap: 4px; }
+    .nav-link {
+      padding: 7px 16px; border-radius: 8px;
+      font-size: 14px; font-weight: 500;
+      color: var(--text-muted); text-decoration: none;
+      transition: all 0.15s;
+    }
+    .nav-link:hover     { background: var(--orange-light); color: var(--orange-dark); }
+    .nav-link.active    { background: var(--orange-light); color: var(--orange); font-weight: 600; }
+
+    .model-status {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 13px; font-weight: 500;
+      padding: 5px 12px; border-radius: 100px;
+    }
+    .model-status.live {
+      background: #DCFCE7; color: #16A34A;
+    }
+    .model-status.demo {
+      background: #FEF3C7; color: #D97706;
+    }
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+    }
+    .live  .status-dot { background: #22C55E; }
+    .demo  .status-dot { background: #F59E0B; }
+
+    /* ── Page Layout ─────────────────────────────────────────── */
+    .page {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 60px 24px 80px;
+    }
+
+    /* ── Section Header ──────────────────────────────────────── */
+    .section-num {
+      display: inline-block;
+      width: 28px; height: 28px; border-radius: 50%;
+      background: var(--orange); color: white;
+      font-size: 13px; font-weight: 700;
+      text-align: center; line-height: 28px;
+      margin-bottom: 10px;
+    }
+    .section-title {
+      font-size: 22px; font-weight: 700; margin-bottom: 4px;
+    }
+    .section-sub {
+      font-size: 14px; color: var(--text-muted); margin-bottom: 24px;
+    }
+
+    /* ── Step Divider ────────────────────────────────────────── */
+    .steps {
+      display: flex; flex-direction: column; gap: 48px;
+    }
+
+    .step-connector {
+      display: flex; align-items: center; gap: 12px;
+      margin: -20px 0;
+    }
+    .step-connector-line {
+      width: 1px; height: 32px; background: var(--border);
+      margin-left: 13px;
+    }
+
+    /* ── Card ────────────────────────────────────────────────── */
+    .card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 32px;
+    }
+
+    /* ── Upload Zone ─────────────────────────────────────────── */
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 48px 32px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .upload-zone:hover,
+    .upload-zone.drag-over {
+      border-color: var(--orange);
+      background: var(--orange-light);
+    }
+    .upload-zone input[type="file"] {
+      position: absolute; inset: 0;
+      opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+
+    .upload-icon {
+      width: 56px; height: 56px; margin: 0 auto 16px;
+      background: var(--orange-light); border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px; transition: transform 0.2s;
+    }
+    .upload-zone:hover .upload-icon { transform: scale(1.08); }
+
+    .upload-title {
+      font-size: 16px; font-weight: 600; margin-bottom: 6px;
+    }
+    .upload-sub {
+      font-size: 13px; color: var(--text-muted); line-height: 1.6;
+    }
+    .upload-formats {
+      margin-top: 14px; display: flex; gap: 6px; justify-content: center;
+    }
+    .fmt {
+      font-size: 11px; font-weight: 600; padding: 3px 9px;
+      border-radius: 4px; background: var(--border); color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+
+    /* ── Preview ─────────────────────────────────────────────── */
+    #previewSection { display: none; margin-top: 20px; }
+    .preview-inner {
+      display: flex; align-items: flex-start; gap: 20px;
+      padding: 16px; background: var(--bg);
+      border: 1px solid var(--border); border-radius: 10px;
+    }
+    .preview-inner img {
+      width: 100px; height: 100px; object-fit: cover;
+      border-radius: 8px; flex-shrink: 0;
+      border: 1px solid var(--border);
+    }
+    .preview-info { flex: 1; min-width: 0; }
+    .preview-name {
+      font-size: 14px; font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      margin-bottom: 4px;
+    }
+    .preview-size { font-size: 13px; color: var(--text-muted); }
+    .preview-remove {
+      margin-top: 12px; font-size: 12px; color: var(--text-muted);
+      background: none; border: none; cursor: pointer;
+      padding: 4px 0; text-decoration: underline;
+      transition: color 0.15s;
+    }
+    .preview-remove:hover { color: #DC2626; }
+
+    /* ── Analyze Button ──────────────────────────────────────── */
+    .btn-analyze {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      width: 100%; margin-top: 20px; padding: 15px;
+      background: var(--orange); color: white; border: none;
+      border-radius: 10px; font-family: 'Outfit', sans-serif;
+      font-size: 15px; font-weight: 600; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-analyze:hover:not(:disabled) {
+      background: var(--orange-dark);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(249,115,22,0.35);
+    }
+    .btn-analyze:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    .spinner {
+      width: 18px; height: 18px; border-radius: 50;
+      border: 2.5px solid rgba(255,255,255,0.4);
+      border-top-color: white;
+      animation: spin 0.7s linear infinite;
+      display: none; border-radius: 50%;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Result Section ──────────────────────────────────────── */
+    #resultSection { display: none; }
+
+    .result-card {
+      background: var(--white); border-radius: var(--radius);
+      border: 2px solid var(--orange-mid);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+
+    .result-header {
+      background: linear-gradient(135deg, var(--orange), var(--orange-dark));
+      padding: 32px;
+      text-align: center;
+      color: white;
+    }
+    .result-header-label {
+      font-size: 12px; font-weight: 600; letter-spacing: 0.1em;
+      text-transform: uppercase; opacity: 0.85; margin-bottom: 10px;
+    }
+    .result-blood-group {
+      font-size: 80px; font-weight: 800; line-height: 1;
+      letter-spacing: -2px;
+    }
+    .result-blood-name {
+      margin-top: 8px; font-size: 15px; opacity: 0.9; font-weight: 400;
+    }
+
+    .result-body {
+      padding: 24px 32px;
+      display: flex; align-items: center; gap: 20px;
+    }
+    .result-thumb {
+      width: 72px; height: 72px; border-radius: 8px;
+      object-fit: cover; border: 1px solid var(--border); flex-shrink: 0;
+    }
+    .result-meta { flex: 1; }
+    .result-filename {
+      font-size: 14px; font-weight: 600; margin-bottom: 4px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .result-time { font-size: 13px; color: var(--text-muted); }
+
+    .result-actions {
+      padding: 0 32px 28px;
+      display: flex; gap: 10px;
+    }
+    .btn-new {
+      flex: 1; padding: 11px;
+      background: var(--orange); color: white;
+      border: none; border-radius: 8px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-new:hover { background: var(--orange-dark); }
+    .btn-history {
+      flex: 1; padding: 11px;
+      background: white; color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 14px; font-weight: 500; cursor: pointer;
+      text-decoration: none; display: flex;
+      align-items: center; justify-content: center;
+      transition: all 0.2s;
+    }
+    .btn-history:hover { border-color: var(--orange); color: var(--orange); }
+
+    /* ── Blood group descriptions ─────────────────────────────── */
+    .blood-desc {
+      padding: 0 32px 28px;
+    }
+    .blood-desc-inner {
+      background: var(--orange-light);
+      border-radius: 8px; padding: 14px 16px;
+      font-size: 13px; color: #92400E; line-height: 1.6;
+    }
+    .blood-desc-inner strong { font-weight: 600; }
+
+    /* ── Slide-in animation ───────────────────────────────────── */
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in { animation: slideIn 0.4s ease forwards; }
+
+    /* ── Responsive ──────────────────────────────────────────── */
+    @media (max-width: 600px) {
+      nav { padding: 0 20px; }
+      .page { padding: 32px 16px 60px; }
+      .card { padding: 20px; }
+      .result-blood-group { font-size: 60px; }
+      .result-body { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a href="/" class="nav-brand">
+    <div class="nav-brand-dot">🫆</div>
+    RidgeScan
+  </a>
+  <div style="display:flex;align-items:center;gap:12px">
+    <div class="nav-links">
+      <a href="/"        class="nav-link active">Predict</a>
+      <a href="/history" class="nav-link">History</a>
+    </div>
+    {% if model_loaded %}
+    <div class="model-status live">
+      <div class="status-dot"></div> Model Live
+    </div>
+    {% else %}
+    <div class="model-status demo">
+      <div class="status-dot"></div> Demo Mode
+    </div>
+    {% endif %}
+  </div>
+</nav>
+
+<!-- PAGE -->
+<div class="page">
+
+  <div class="steps">
+
+    <!-- ── STEP 1: UPLOAD ─────────────────────────────────── -->
+    <div id="uploadStep">
+      <div class="section-num">1</div>
+      <div class="section-title">Upload Fingerprint</div>
+      <div class="section-sub">Provide a clear fingerprint scan image to analyze.</div>
+
+      <div class="card">
+        <div class="upload-zone" id="dropZone">
+          <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.bmp" />
+          <div class="upload-icon">🫆</div>
+          <div class="upload-title">Drop your fingerprint here</div>
+          <div class="upload-sub">or click to browse from your device</div>
+          <div class="upload-formats">
+            <span class="fmt">JPG</span>
+            <span class="fmt">PNG</span>
+            <span class="fmt">BMP</span>
+          </div>
+        </div>
+
+        <div id="previewSection">
+          <div class="preview-inner">
+            <img id="previewImg" src="" alt="Preview" />
+            <div class="preview-info">
+              <div class="preview-name" id="previewName">—</div>
+              <div class="preview-size" id="previewSize">—</div>
+              <button class="preview-remove" onclick="resetUpload()">Remove image</button>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn-analyze" id="analyzeBtn" onclick="analyze()" disabled>
+          <div class="spinner" id="spinner"></div>
+          <span id="btnLabel">Select an image to continue</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ── STEP 2: RESULT ─────────────────────────────────── -->
+    <div id="resultSection">
+      <div class="section-num">2</div>
+      <div class="section-title">Prediction Result</div>
+      <div class="section-sub">Blood group identified from the fingerprint ridge pattern.</div>
+
+      <div class="result-card animate-in" id="resultCard">
+
+        <div class="result-header">
+          <div class="result-header-label">Predicted Blood Group</div>
+          <div class="result-blood-group" id="rBloodGroup">—</div>
+          <div class="result-blood-name"  id="rBloodName">—</div>
+        </div>
+
+        <div class="result-body">
+          <img class="result-thumb" id="rThumb" src="" alt="" />
+          <div class="result-meta">
+            <div class="result-filename" id="rFilename">—</div>
+            <div class="result-time"     id="rTime">—</div>
+          </div>
+        </div>
+
+        <div class="blood-desc">
+          <div class="blood-desc-inner" id="rDesc">—</div>
+        </div>
+
+        <div class="result-actions">
+          <button class="btn-new"     onclick="resetAll()">Analyze Another</button>
+          <a      class="btn-history" href="/history">View History →</a>
+        </div>
+
+      </div>
+    </div>
+
+  </div><!-- /steps -->
+</div><!-- /page -->
+
+<script>
+  let selectedFile = null;
+
+  const BLOOD_INFO = {
+    "A+":  { name: "Blood Group A, Rh Positive",  desc: "<strong>A+</strong> is the second most common blood type. Compatible donors include A+, A−, O+, and O−." },
+    "A-":  { name: "Blood Group A, Rh Negative",  desc: "<strong>A−</strong> can donate red blood cells to all A and AB blood types." },
+    "B+":  { name: "Blood Group B, Rh Positive",  desc: "<strong>B+</strong> can receive blood from B+, B−, O+, and O− donors." },
+    "B-":  { name: "Blood Group B, Rh Negative",  desc: "<strong>B−</strong> is a rare blood type. Can donate to B and AB groups." },
+    "AB+": { name: "Blood Group AB, Rh Positive", desc: "<strong>AB+</strong> is the universal recipient — can receive blood from any donor." },
+    "AB-": { name: "Blood Group AB, Rh Negative", desc: "<strong>AB−</strong> is the rarest blood type, found in about 1% of people." },
+    "O+":  { name: "Blood Group O, Rh Positive",  desc: "<strong>O+</strong> is the most common blood type, present in about 38% of the population." },
+    "O-":  { name: "Blood Group O, Rh Negative",  desc: "<strong>O−</strong> is the universal donor — red blood cells can be given to anyone." },
+  };
+
+  // ── Drag & Drop ──────────────────────────────────────────────
+  const dropZone = document.getElementById("dropZone");
+  dropZone.addEventListener("dragover",  e => { e.preventDefault(); dropZone.classList.add("drag-over"); });
+  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+  dropZone.addEventListener("drop", e => {
+    e.preventDefault(); dropZone.classList.remove("drag-over");
+    if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]);
+  });
+  document.getElementById("fileInput").addEventListener("change", e => {
+    if (e.target.files[0]) setFile(e.target.files[0]);
+  });
+
+  function setFile(file) {
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = e => {
+      document.getElementById("previewImg").src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+    document.getElementById("previewName").textContent = file.name;
+    document.getElementById("previewSize").textContent = (file.size / 1024).toFixed(1) + " KB";
+    document.getElementById("previewSection").style.display = "block";
+    document.getElementById("analyzeBtn").disabled = false;
+    document.getElementById("btnLabel").textContent = "Analyze Fingerprint";
+    // Hide any previous result
+    document.getElementById("resultSection").style.display = "none";
+  }
+
+  function resetUpload() {
+    selectedFile = null;
+    document.getElementById("fileInput").value = "";
+    document.getElementById("previewSection").style.display = "none";
+    document.getElementById("analyzeBtn").disabled = true;
+    document.getElementById("btnLabel").textContent = "Select an image to continue";
+  }
+
+  function resetAll() {
+    resetUpload();
+    document.getElementById("resultSection").style.display = "none";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // ── Analyze ──────────────────────────────────────────────────
+  async function analyze() {
+    if (!selectedFile) return;
+
+    const btn     = document.getElementById("analyzeBtn");
+    const spinner = document.getElementById("spinner");
+    const label   = document.getElementById("btnLabel");
+
+    btn.disabled      = true;
+    spinner.style.display = "block";
+    label.textContent = "Analyzing...";
+
+    const form = new FormData();
+    form.append("file", selectedFile);
+
+    try {
+      const res  = await fetch("/api/predict", { method: "POST", body: form });
+      const data = await res.json();
+
+      if (data.error) {
+        alert("Error: " + data.error);
+        return;
+      }
+
+      showResult(data);
+
+    } catch (err) {
+      alert("Something went wrong: " + err);
+    } finally {
+      btn.disabled          = false;
+      spinner.style.display = "none";
+      label.textContent     = "Analyze Again";
+    }
+  }
+
+  function showResult(data) {
+    const info = BLOOD_INFO[data.prediction] || {
+      name: "Blood Group " + data.prediction,
+      desc: "Blood group identified from the fingerprint scan."
+    };
+
+    document.getElementById("rBloodGroup").textContent = data.prediction;
+    document.getElementById("rBloodName").textContent  = info.name;
+    document.getElementById("rThumb").src              = "/static/uploads/" + data.filename;
+    document.getElementById("rFilename").textContent   = data.original;
+    document.getElementById("rTime").textContent       = data.timestamp;
+    document.getElementById("rDesc").innerHTML         = info.desc;
+
+    // Animate in
+    const section = document.getElementById("resultSection");
+    section.style.display = "block";
+    const card = document.getElementById("resultCard");
+    card.classList.remove("animate-in");
+    void card.offsetWidth;   // reflow to restart animation
+    card.classList.add("animate-in");
+
+    // Scroll to result
+    setTimeout(() => section.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+  }
+</script>
+</body>
+</html>
